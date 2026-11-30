@@ -116,8 +116,8 @@ verify_generated_files() {
     echo "[verify-local-downloader-prebuild] QuickDownloadCaptureActivity must exist exactly once in AndroidManifest.xml"
     exit 1
   fi
-  if [[ "$(grep -F 'expo.modules.localdownloader.PrivateVaultImportActivity' "$ANDROID_MANIFEST" | wc -l | tr -d ' ')" != "1" ]]; then
-    echo "[verify-local-downloader-prebuild] PrivateVaultImportActivity must exist exactly once in AndroidManifest.xml"
+  if grep -qF 'expo.modules.localdownloader.PrivateVaultImportActivity' "$ANDROID_MANIFEST"; then
+    echo "[verify-local-downloader-prebuild] PrivateVaultImportActivity is gone and must not be in AndroidManifest.xml"
     exit 1
   fi
   if [[ "$(grep -F 'expo.modules.localdownloader.SoundsImportActivity' "$ANDROID_MANIFEST" | wc -l | tr -d ' ')" != "1" ]]; then

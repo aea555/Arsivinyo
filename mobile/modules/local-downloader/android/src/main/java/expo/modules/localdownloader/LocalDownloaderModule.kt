@@ -1736,9 +1736,7 @@ class LocalDownloaderModule : Module() {
       copyPrivateVideoToPublicGalleryInternal(id)
     }
 
-    AsyncFunction("pickAndImportVideoToPrivateVault") {
-      pickAndImportVideoToPrivateVaultInternal()
-    }
+    AsyncFunction("pickAndImportVideoToPrivateVault") { promise: Promise -> startPrivateImport(promise) }
 
     // ---- watch: add-ons, catalogs, streams, the library ---------------------------------
 
@@ -7589,61 +7587,95 @@ class LocalDownloaderModule : Module() {
     }
   }
 
-  private fun pickAndImportVideoToPrivateVaultInternal(): Map<String, Any?> {
+  /** The vault's pick in progress: its launcher and the promise waiting on it. Main thread only. */
+  private var privatePickLauncher: androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest>? = null
+  private var privatePickPromise: Promise? = null
+  private var privatePickLease: VaultSession.Lease? = null
+
+  /**
+   * A video from the gallery into the vault, picked from the app's own activity as the meme
+   * import is. It had an activity of its own, in a task of its own: the picker's result could
+   * go nowhere, and the right to read the video was the helper's, which finished as the
+   * result came, before the copy had begun.
+   *
+   * The picker covers the app, which is the app going to the background, where the vault
+   * locks: so the pick holds the vault open, for a bounded time, and the copy after it.
+   */
+  private fun startPrivateImport(promise: Promise) {
     if (!PRIVATE_VAULT_FEATURE_FLAG) {
-      return mapOf("success" to false, "code" to "PRIVATE_MODE_UNAVAILABLE", "message" to "PRIVATE_MODE_UNAVAILABLE")
+      promise.resolve(privateImportFailure("PRIVATE_MODE_UNAVAILABLE"))
+      return
     }
-
-    val context = appContext.reactContext
-      ?: return mapOf("success" to false, "code" to "PRIVATE_IMPORT_FAILED", "message" to "PRIVATE_IMPORT_FAILED")
-
-    val resultRef = AtomicReference<PrivateVaultImportActivity.Result?>()
-    val latch = CountDownLatch(1)
-    val launched = PrivateVaultImportActivity.launch(context) { result ->
-      resultRef.set(result)
-      latch.countDown()
+    val activity = appContext.currentActivity as? androidx.activity.ComponentActivity
+    if (activity == null) {
+      promise.resolve(privateImportFailure("PRIVATE_IMPORT_FAILED"))
+      return
     }
-    if (!launched) {
-      return mapOf("success" to false, "code" to "PRIVATE_IMPORT_FAILED", "message" to "PRIVATE_IMPORT_FAILED")
+    activity.runOnUiThread {
+      finishPrivateImport(null)
+      privatePickLease = runCatching {
+        requireVaultDek(VaultAuthPolicy.OP_IMPORT)
+        vaultSession.beginLease("import-pick", PRIVATE_IMPORT_PICK_LEASE_MS)
+      }.getOrElse {
+        promise.resolve(privateImportFailure("PRIVATE_VAULT_LOCKED"))
+        return@runOnUiThread
+      }
+      privatePickPromise = promise
+      val launcher = activity.activityResultRegistry.register(
+        "arsivinyo-private-import",
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+      ) { uri -> finishPrivateImport(uri) }
+      privatePickLauncher = launcher
+      runCatching {
+        launcher.launch(androidx.activity.result.PickVisualMediaRequest(
+          androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly))
+      }.onFailure {
+        addError("PRIVATE_IMPORT_FAILED: ${it.javaClass.simpleName}")
+        finishPrivateImport(null)
+      }
     }
+  }
 
-    val completed = runCatching { latch.await(PRIVATE_IMPORT_PICK_TIMEOUT_SECONDS, TimeUnit.SECONDS) }.getOrDefault(false)
-    if (!completed) {
-      PrivateVaultImportActivity.cancelPendingWith("PRIVATE_IMPORT_PICK_CANCELLED")
-      return mapOf(
-        "success" to false,
-        "code" to "PRIVATE_IMPORT_PICK_CANCELLED",
-        "message" to "PRIVATE_IMPORT_PICK_CANCELLED"
-      )
+  private fun finishPrivateImport(uri: Uri?) {
+    val promise = privatePickPromise ?: return
+    privatePickPromise = null
+    privatePickLauncher?.unregister()
+    privatePickLauncher = null
+    val pickLease = privatePickLease
+    privatePickLease = null
+    if (uri == null) {
+      vaultSession.endLease(pickLease)
+      promise.resolve(privateImportFailure("PRIVATE_IMPORT_PICK_CANCELLED"))
+      return
     }
-
-    val pickerResult = resultRef.get()
-      ?: return mapOf("success" to false, "code" to "PRIVATE_IMPORT_FAILED", "message" to "PRIVATE_IMPORT_FAILED")
-    if (!pickerResult.uri.isNullOrBlank()) {
-      val imported = runCatching {
-        importVideoFromContentUriToPrivateVault(Uri.parse(pickerResult.uri))
+    // A long video takes a while to copy and encrypt: the vault stays open until it is in.
+    val lease = runCatching { requireVaultDek(VaultAuthPolicy.OP_IMPORT) }
+      .map { vaultSession.beginLease("import") }
+      .getOrElse {
+        vaultSession.endLease(pickLease)
+        promise.resolve(privateImportFailure("PRIVATE_VAULT_LOCKED"))
+        return
+      }
+    vaultSession.endLease(pickLease)
+    Thread {
+      val result = runCatching {
+        mapOf("success" to true, "item" to privateVideoEntryToMap(importVideoFromContentUriToPrivateVault(uri)))
       }.getOrElse { error ->
-        val code = when (error.message) {
-          "PRIVATE_IMPORT_UNSUPPORTED_TYPE" -> "PRIVATE_IMPORT_UNSUPPORTED_TYPE"
-          "PRIVATE_STORAGE_WRITE_FAILED" -> "PRIVATE_STORAGE_WRITE_FAILED"
-          "PRIVATE_MODE_UNAVAILABLE" -> "PRIVATE_MODE_UNAVAILABLE"
+        val code = when (val reason = error.message.orEmpty().substringBefore(':').trim()) {
+          "PRIVATE_IMPORT_UNSUPPORTED_TYPE", "PRIVATE_STORAGE_WRITE_FAILED", "PRIVATE_MODE_UNAVAILABLE",
+          "PRIVATE_VAULT_LOCKED" -> reason
           else -> "PRIVATE_IMPORT_FAILED"
         }
-        return mapOf("success" to false, "code" to code, "message" to code)
+        addError("$code: ${(error.cause ?: error).javaClass.simpleName}")
+        privateImportFailure(code)
       }
-      return mapOf(
-        "success" to true,
-        "item" to privateVideoEntryToMap(imported)
-      )
-    }
-
-    val code = pickerResult.code?.ifBlank { "PRIVATE_IMPORT_PICK_CANCELLED" } ?: "PRIVATE_IMPORT_PICK_CANCELLED"
-    return mapOf(
-      "success" to false,
-      "code" to code,
-      "message" to (pickerResult.message ?: code)
-    )
+      vaultSession.endLease(lease)
+      promise.resolve(result)
+    }.start()
   }
+
+  private fun privateImportFailure(code: String): Map<String, Any?> =
+    mapOf("success" to false, "code" to code, "message" to code)
 
   private fun pickAndImportSoundsInternal(): Map<String, Any?> {
     if (!soundsStore.isSupported()) {
@@ -7727,7 +7759,7 @@ class LocalDownloaderModule : Module() {
         mimeType = resolvedMimeType
       )
     } catch (error: Throwable) {
-      throw IllegalStateException(error.message ?: "PRIVATE_IMPORT_FAILED")
+      throw IllegalStateException(error.message ?: "PRIVATE_IMPORT_FAILED", error)
     } finally {
       runCatching { tempFile.delete() }
     }
@@ -11152,6 +11184,8 @@ class LocalDownloaderModule : Module() {
     private const val MAX_FAILURE_LOG_ATTEMPTS = 80
     private const val QUICK_DEDUP_WINDOW_MS = 20_000L
     private const val PRIVATE_IMPORT_PICK_TIMEOUT_SECONDS = 180L
+    /** How long a pick may hold the vault open: a picker left open does not keep it so. */
+    private const val PRIVATE_IMPORT_PICK_LEASE_MS = 10L * 60L * 1000L
     private const val PRIVATE_PUBLIC_COPY_RELATIVE_PATH = "DCIM/Arsivinyo"
     private const val MB_IN_BYTES = 1024.0 * 1024.0
     private val SUPPORTED_PLATFORMS = setOf("youtube", "instagram", "facebook", "twitter", "reddit", "tiktok")

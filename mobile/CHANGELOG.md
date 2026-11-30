@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [4.2.0-beta.4] — Videos into the vault from the gallery
+
+One fix, and the vault's messages made visible. The Mac is unchanged, and stays 4.1.4.
+
+### Fixed
+- Phone: a video imported into the vault from the gallery was never saved, and nothing
+  said so. The photo picker covers the app, which is the app going to the background, and
+  the vault locks there: it was locked by the time the video was chosen. The import now
+  holds the vault open from the picker until the video is in (for at most ten minutes
+  while the picker is open). The picker opens from the app itself, as the memes import
+  does, and no longer from a screen of its own, which the picker's result could miss.
+- Phone: the vault screen showed its messages only while the vault was empty or locked,
+  so with videos in it, no failure of an import, a delete or a copy to the gallery was
+  ever seen. They show above the list now, until tapped away. A failed import is also
+  written to the failure log, by its kind only.
+
 ## [4.2.0-beta.3] — The screen turns when you say
 
 The player no longer turns the screen by a video's shape: a button chooses how it is held.

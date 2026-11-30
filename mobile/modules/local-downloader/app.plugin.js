@@ -19,7 +19,8 @@ const DEFAULT_REACT_NATIVE_ARCHITECTURES = process.env.LOCAL_DOWNLOADER_ABIS || 
 const DOWNLOAD_SERVICE_NAME = 'expo.modules.localdownloader.DownloadForegroundService';
 const DOWNLOAD_RECEIVER_NAME = 'expo.modules.localdownloader.DownloadActionReceiver';
 const QUICK_CAPTURE_ACTIVITY_NAME = 'expo.modules.localdownloader.QuickDownloadCaptureActivity';
-const PRIVATE_IMPORT_ACTIVITY_NAME = 'expo.modules.localdownloader.PrivateVaultImportActivity';
+// The vault's gallery import had an activity of its own; the picker opens from the app's now.
+const REMOVED_ACTIVITY_NAMES = ['expo.modules.localdownloader.PrivateVaultImportActivity'];
 const SOUNDS_IMPORT_ACTIVITY_NAME = 'expo.modules.localdownloader.SoundsImportActivity';
 const BACKUP_DOCUMENT_ACTIVITY_NAME = 'expo.modules.localdownloader.BackupDocumentActivity';
 const RESTART_ACTIVITY_NAME = 'expo.modules.localdownloader.RestartActivity';
@@ -259,6 +260,12 @@ function ensureApplicationEntry(mainApplication, key, androidName, extra = {}) {
   mainApplication[key] = existing;
 }
 
+// An entry for a class that is gone, left in a manifest made before it went.
+function removeApplicationEntry(mainApplication, key, androidName) {
+  if (!mainApplication[key]) return;
+  mainApplication[key] = mainApplication[key].filter((item) => item.$?.['android:name'] !== androidName);
+}
+
 // The Watch player in picture-in-picture. Without smallestScreenSize among the changes the
 // activity handles itself, Android makes it again as it shrinks, and the video with it.
 function ensureMainActivityPictureInPicture(mainApplication) {
@@ -319,19 +326,13 @@ function addAndroidManifestChanges(config) {
       'android:theme': '@android:style/Theme.DeviceDefault.Dialog.NoActionBar',
     });
 
-    // NOTE: no `android:noHistory` here. These activities open a full-screen SAF
-    // picker on top of themselves; with noHistory the OS finishes them the instant
-    // the picker appears (they're "no longer visible"), firing their cancel path and
-    // dropping the real result. They finish themselves in their result callback, so
-    // noHistory is unnecessary as well as harmful.
-    ensureApplicationEntry(mainApplication, 'activity', PRIVATE_IMPORT_ACTIVITY_NAME, {
-      'android:exported': 'false',
-      'android:excludeFromRecents': 'true',
-      'android:launchMode': 'singleTask',
-      'android:taskAffinity': '',
-      'android:theme': '@android:style/Theme.Translucent.NoTitleBar',
-    });
+    for (const name of REMOVED_ACTIVITY_NAMES) removeApplicationEntry(mainApplication, 'activity', name);
 
+    // NOTE: no `android:noHistory` here. This activity opens a full-screen SAF
+    // picker on top of itself; with noHistory the OS finishes it the instant
+    // the picker appears (it's "no longer visible"), firing its cancel path and
+    // dropping the real result. It finishes itself in its result callback, so
+    // noHistory is unnecessary as well as harmful.
     ensureApplicationEntry(mainApplication, 'activity', SOUNDS_IMPORT_ACTIVITY_NAME, {
       'android:exported': 'false',
       'android:excludeFromRecents': 'true',

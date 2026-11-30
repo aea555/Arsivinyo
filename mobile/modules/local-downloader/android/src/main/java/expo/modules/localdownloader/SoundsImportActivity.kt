@@ -10,8 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 
 /**
  * Transparent activity that opens a multi-select SAF document picker filtered to
- * audio files, and hands the chosen content URIs back to the caller. Mirrors
- * [PrivateVaultImportActivity]'s singleton-callback pattern.
+ * audio files, and hands the chosen content URIs back to the caller through a
+ * singleton callback.
  *
  * SAF grants per-URI read access for this process without any READ_MEDIA_AUDIO
  * permission, so bulk-importing existing music keeps the app's no-broad-storage

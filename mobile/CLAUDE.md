@@ -53,7 +53,6 @@ app/ (Expo Router screens)
                  ├─> DownloadForegroundService.kt          background service + sticky notification
                  ├─> DownloadActionReceiver.kt             notification action intents
                  ├─> QuickDownloadCaptureActivity.kt       share-sheet / clipboard entry
-                 ├─> PrivateVaultImportActivity.kt         gated private-vault import (SAF)
                  ├─> SoundsImportActivity.kt               multi-select audio import (SAF)
                  ├─> sounds/SoundsStore.kt                 music library (MediaStore owner model)
                  └─> Chaquopy → python/local_downloader.py yt-dlp strategies + normalization
@@ -62,7 +61,7 @@ app/ (Expo Router screens)
 
 Cross-cutting things to know before editing:
 
-- **`modules/local-downloader/app.plugin.js` is the source of truth for native wiring.** It injects Chaquopy gradle config, pip targets (`yt-dlp`, `curl-cffi==0.14.0`), ABI filters, the foreground service, the action receiver, and the three activities (quick-capture + the two SAF importers) into the generated `android/` project via tagged `// @generated begin/end ...` blocks. Never hand-edit files under `android/` — they are produced by prebuild and the plugin. After changing the plugin, run `npx expo prebuild --clean --platform android --no-install && npm run verify:prebuild`. Two gotchas: (1) `ensureApplicationEntry` **replaces** an entry's attribute set (not merge) so a removed attribute actually disappears on the next prebuild; (2) the SAF importer activities must **not** carry `android:noHistory` — a noHistory activity is finished the instant the full-screen document picker covers it, which cancels the pick before the user selects anything.
+- **`modules/local-downloader/app.plugin.js` is the source of truth for native wiring.** It injects Chaquopy gradle config, pip targets (`yt-dlp`, `curl-cffi==0.14.0`), ABI filters, the foreground service, the action receiver, and the activities (quick-capture, the SAF importers) into the generated `android/` project via tagged `// @generated begin/end ...` blocks. Never hand-edit files under `android/` — they are produced by prebuild and the plugin. After changing the plugin, run `npx expo prebuild --clean --platform android --no-install && npm run verify:prebuild`. Two gotchas: (1) `ensureApplicationEntry` **replaces** an entry's attribute set (not merge) so a removed attribute actually disappears on the next prebuild; (2) the SAF importer activities must **not** carry `android:noHistory` — a noHistory activity is finished the instant the full-screen document picker covers it, which cancels the pick before the user selects anything.
 
 - **ABI coverage is an invariant that spans four locations.** Default ABI is `arm64-v8a`. If you add `x86_64` (or any other), you must update all of: `app.plugin.js` (`DEFAULT_REACT_NATIVE_ARCHITECTURES`), `modules/local-downloader/android/chaquopy-wheels/VERSIONS.json`, the verifier scripts under `scripts/`, and provide matching wheels + FFmpeg `.so` pairs. The verifiers will catch drift.
 
