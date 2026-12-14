@@ -49,6 +49,6 @@ Each app is self-contained, with its own dependencies and scripts:
 
 ## Status
 
-Both apps are at **4.1.4**. The changelog is
+The phone app is at **4.2.0-beta.5** and the Mac app at **4.1.5**. The changelog is
 [`mobile/CHANGELOG.md`](mobile/CHANGELOG.md). Arsivinyo is for personal use and is not
 published in any store.

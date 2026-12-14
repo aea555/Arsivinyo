@@ -52,19 +52,41 @@ extension AppModel {
     /// add-on: the stream of the same binge group, as Stremio picks it, else the add-on's first
     /// that plays here. Torrents too: an add-on such as Torrentio has nothing else, and leaving
     /// them out made Next Episode do nothing at all.
+    ///
+    /// An episode in the same file as the one playing is passed over, to the one beyond it: a
+    /// two-part episode is often one file ("S04E01-E02"), and the second part then opened that
+    /// file again from its start, under the second part's name.
     func request(for video: Addons.Video, from request: WatchPlayRequest) async throws -> WatchPlayRequest {
         guard let source = request.source else {
             throw NextFailure(message: String(localized: "That episode cannot be started from here."))
         }
-        let streams = try await watch.streams(from: source, type: request.title.type, id: video.id)
-        guard let stream = streams.first(where: { request.bingeGroup != nil && $0.bingeGroup == request.bingeGroup })
-                ?? streams.first(where: { $0.kind != .external }) else {
-            throw NextFailure(message: String(localized: "\(source.name) has no stream for that episode."))
-        }
-        let prepared = try await prepare(stream)
         let meta = try await watch.meta(type: request.title.type, id: request.title.id)
         let regular = meta.videos.filter { ($0.season ?? 1) != 0 }
-        let at = regular.firstIndex(where: { $0.id == video.id })
+        let from = regular.firstIndex(where: { $0.id == request.videoId })
+        var video = video
+        var at = regular.firstIndex(where: { $0.id == video.id })
+        let step = at.flatMap { at in from.map { at < $0 ? -1 : 1 } } ?? 1
+        var tries = 0
+        while true {
+            let streams = try await watch.streams(from: source, type: request.title.type, id: video.id)
+            guard let stream = streams.first(where: { request.bingeGroup != nil && $0.bingeGroup == request.bingeGroup })
+                    ?? streams.first(where: { $0.kind != .external }) else {
+                throw NextFailure(message: String(localized: "\(source.name) has no stream for that episode."))
+            }
+            let prepared = try await prepare(stream)
+            tries += 1
+            if prepared.url == request.url, tries < 4, let here = at, regular.indices.contains(here + step) {
+                at = here + step
+                video = regular[here + step]
+                continue
+            }
+            return finish(video: video, at: at, regular: regular, source: source, stream: stream, prepared: prepared, from: request)
+        }
+    }
+
+    private func finish(video: Addons.Video, at: Int?, regular: [Addons.Video], source: WatchService.Source, stream: Addons.Stream,
+                        prepared: (url: URL, audioURL: URL?, headers: [String: String], torrentId: String?),
+                        from request: WatchPlayRequest) -> WatchPlayRequest {
         // Where it stopped, if it was started and not finished: going to another episode and
         // back carries on.
         let startMs = (try? watch.library.item(request.title.id))?.places[video.id]?.positionMs ?? 0

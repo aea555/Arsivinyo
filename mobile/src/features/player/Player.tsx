@@ -30,6 +30,8 @@ import {
 
 /** Controls fade after this long without a touch, while playing. */
 const HIDE_AFTER_MS = 3500;
+/** Paused this close to the end is stopped at the end. */
+const END_MS = 1500;
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const DELAY_STEPS = [-500, -100, 100, 500];
 /** Two taps this close together on a side of the picture seek, as one would toggle twice. */
@@ -177,7 +179,8 @@ export function Player({
     [t],
   );
 
-  // Fades the controls after a while, unless paused or a menu is open.
+  // Fades the controls after a while, paused or not, unless a menu is open or the video is
+  // stopped at its end, where what comes next is chosen.
   const touch = useCallback(() => {
     setVisible(true);
     if (hideTimer.current) clearTimeout(hideTimer.current);
@@ -189,7 +192,8 @@ export function Player({
       if (hideTimer.current) clearTimeout(hideTimer.current);
     };
   }, [touch]);
-  const shown = visible || progress.paused || panel !== null || !!failed;
+  const atEnd = progress.paused && progress.durationMs > 0 && progress.durationMs - progress.positionMs < END_MS;
+  const shown = visible || atEnd || panel !== null || !!failed;
 
   const seekBy = useCallback((ms: number) => {
     void player.current?.seekBy(ms);
@@ -213,7 +217,7 @@ export function Player({
     lastTap.current = { at: now, side };
     tapTimer.current = setTimeout(() => {
       if (panel) setPanel(null);
-      else if (shown && !progress.paused) setVisible(false);
+      else if (visible && !atEnd) setVisible(false);
       else touch();
     }, side === 0 ? 0 : DOUBLE_TAP_MS);
   };

@@ -82,8 +82,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIconName</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>4.1.4</string>
-  <key>CFBundleVersion</key><string>40104</string>
+  <key>CFBundleShortVersionString</key><string>4.1.5</string>
+  <key>CFBundleVersion</key><string>40105</string>
   <key>LSMinimumSystemVersion</key><string>27.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <!-- A normal windowed app: dock icon, menu bar, the lot. -->

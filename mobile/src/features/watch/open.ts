@@ -69,11 +69,32 @@ export function neighbours(request: PlayRequest): { previous: string | null; nex
  * add-on, its stream of the same binge group, else its first, as the title page picks one.
  * Null when there is none to take without asking (no such stream, one that does not open
  * here, a torrent after something that was not one): the title page then shows what there is.
+ *
+ * An episode in the same file as the one playing is passed over, to the one beyond it: a
+ * two-part episode is often one file ("S04E01-E02"), and the second part then opened that
+ * file again from its start, under the second part's name.
  */
 export async function episodeRequest(request: PlayRequest, videoId: string): Promise<PlayRequest | null> {
   const episodes = request.episodes ?? [];
-  const at = episodes.findIndex((e) => e.id === videoId);
-  if (at < 0 || !request.addonKey) return null;
+  const from = episodes.findIndex((e) => e.id === request.videoId);
+  let at = episodes.findIndex((e) => e.id === videoId);
+  const step = from >= 0 && at < from ? -1 : 1;
+  for (let tries = 0; tries < SAME_FILE_TRIES && at >= 0 && at < episodes.length; tries++, at += step) {
+    const found = await resolveEpisode(request, episodes, at);
+    if (found !== 'same') return found;
+  }
+  return null;
+}
+
+/** How many episodes in a row may share the playing one's file before giving up. */
+const SAME_FILE_TRIES = 4;
+
+async function resolveEpisode(
+  request: PlayRequest,
+  episodes: { id: string; name: string }[],
+  at: number,
+): Promise<PlayRequest | null | 'same'> {
+  if (!request.addonKey) return null;
   const video = episodes[at];
   const found = await getStreams(request.addonKey, request.title.type, video.id);
   if (!found.success) return null;
@@ -81,6 +102,7 @@ export async function episodeRequest(request: PlayRequest, videoId: string): Pro
   if (!stream || stream.kind === 'external' || (stream.kind === 'torrent' && !request.torrentId)) return null;
   const prepared = await prepareStream(stream);
   if (!prepared.success) return null;
+  if (prepared.url === request.url) return 'same';
   // Where it stopped, if it was started and not finished: going to another episode and back
   // carries on.
   const item = await getLibraryItem(request.title.id).catch(() => null);

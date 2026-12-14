@@ -4,6 +4,25 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [4.2.0-beta.5] — Two-part episodes, and a paused picture
+
+Both apps: the next episode after a two-part one, and a paused video without its controls.
+The phone is 4.2.0-beta.5 and the Mac 4.1.5.
+
+### Fixed
+- Phone and Mac: Next Episode could start the same video again from its beginning, under the
+  next episode's name. A two-part episode is often one file ("S04E01-E02"), and the add-on
+  gives both parts that file, so the second part opened the file already playing. An
+  episode in the same file as the one playing is now passed over, to the one beyond it, going
+  forward and going back.
+
+### Changed
+- Phone and Mac: the player's controls no longer stay on screen while a video is paused.
+  They fade as they do while it plays, and a tap on the phone or a click on the Mac hides
+  them and another brings them back, as moving the pointer does on the Mac. They stay while a
+  menu is open, while an error is shown, and at the end of a video, where the next episode
+  is chosen.
+
 ## [4.2.0-beta.4] — Videos into the vault from the gallery
 
 One fix, and the vault's messages made visible. The Mac is unchanged, and stays 4.1.4.

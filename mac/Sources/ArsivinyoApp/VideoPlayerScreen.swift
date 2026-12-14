@@ -43,6 +43,9 @@ struct VideoPlayerScreen<Overlay: View>: View {
 
     @State private var controlsShown = true
     @State private var lastMove = Date()
+    @State private var pointer: CGPoint = .zero
+    /// Where the pointer was when a click hid the controls.
+    @State private var hiddenAt: CGPoint?
     @State private var scrubMs: Double?
     @State private var loaded: Set<String> = []
     /// The window it plays in, for full screen; only one that allows it gets the button.
@@ -54,13 +57,15 @@ struct VideoPlayerScreen<Overlay: View>: View {
             Color.black
             MPVVideoView(player: player)
                 .onTapGesture(count: 2) { toggleFullScreen() }
+                // A click shows or hides the controls, as a touch does on the phone.
+                .onTapGesture(count: 1) { toggleControls() }
             // With the controls hidden the spinner stands alone in the middle; with them shown it
             // takes the play button's place, so the two are never drawn over each other.
-            if player.buffering, player.failed == nil, !(controlsShown || player.paused) {
+            if player.buffering, player.failed == nil, !(controlsShown || atEnd) {
                 ProgressView().controlSize(.large).tint(.white)
                     .overlay(alignment: .top) { torrentLine.offset(y: 56) }
             }
-            if controlsShown || player.paused { controls.transition(.opacity) }
+            if controlsShown || atEnd { controls.transition(.opacity) }
             if let failed = player.failed {
                 VStack(spacing: 8) {
                     Text("This video could not be played.").font(.title3)
@@ -83,13 +88,22 @@ struct VideoPlayerScreen<Overlay: View>: View {
             .padding(.bottom, 64)
         }
         .onContinuousHover { phase in
-            if case .active = phase { reveal() }
+            guard case .active(let point) = phase else { return }
+            pointer = point
+            // Hidden by a click: the hand that clicked moves a little, and that is not asking
+            // for them back. A real move is.
+            if let at = hiddenAt {
+                guard hypot(point.x - at.x, point.y - at.y) > 24 else { return }
+                hiddenAt = nil
+            }
+            reveal()
         }
         .task {
-            // Fades the controls after a while without the pointer moving.
+            // Fades the controls after a while without the pointer moving, paused or not: a
+            // paused picture can be looked at without them, and the pointer brings them back.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                if Date().timeIntervalSince(lastMove) > 3, !player.paused {
+                if Date().timeIntervalSince(lastMove) > 3, !atEnd {
                     withAnimation { controlsShown = false }
                 }
             }
@@ -127,7 +141,7 @@ struct VideoPlayerScreen<Overlay: View>: View {
             toggleFullScreen()
             return .handled
         }
-        .onKeyPress(.space) { player.togglePause(); return .handled }
+        .onKeyPress(.space) { reveal(); player.togglePause(); return .handled }
         .onKeyPress(.leftArrow) { player.seek(byMs: -10_000); return .handled }
         .onKeyPress(.rightArrow) { player.seek(byMs: 10_000); return .handled }
     }
@@ -145,6 +159,21 @@ struct VideoPlayerScreen<Overlay: View>: View {
         window.collectionBehavior.remove(.fullScreenNone)
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.toggleFullScreen(nil)
+    }
+
+    /// Stopped at the end, where what comes next is chosen: the controls stay.
+    private var atEnd: Bool {
+        player.paused && player.durationMs > 0 && player.durationMs - player.positionMs < 1500
+    }
+
+    private func toggleControls() {
+        if controlsShown, !atEnd {
+            hiddenAt = pointer
+            withAnimation { controlsShown = false }
+        } else {
+            hiddenAt = nil
+            reveal()
+        }
     }
 
     private func reveal() {
