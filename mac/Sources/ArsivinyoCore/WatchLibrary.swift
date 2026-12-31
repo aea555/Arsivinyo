@@ -164,9 +164,11 @@ public final class WatchLibrary: @unchecked Sendable {
 
     // MARK: - The library
 
-    /// Where playback is. Near the end counts as watched: the video joins `watched`, its place
-    /// is forgotten and the title's progress is cleared, so it leaves "continue watching" until
-    /// the next one starts.
+    /// Where playback is. Near the end counts as watched: the video joins `watched` and its
+    /// place is forgotten. A film then leaves "continue watching". A series stays, with its
+    /// progress on the episode just finished, so the title opens at the one after it: an
+    /// episode watched to the end must not take the series off, while one left after a minute
+    /// keeps it on.
     public func recordProgress(_ title: Title, videoId: String, positionMs: Int64, durationMs: Int64,
                                addon: String?, bingeGroup: String?,
                                now: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) throws {
@@ -178,7 +180,8 @@ public final class WatchLibrary: @unchecked Sendable {
             item.poster = title.poster ?? item.poster
             if finished {
                 item.watched.insert(videoId)
-                item.progress = nil
+                item.progress = item.type == "movie"
+                    ? nil : Progress(videoId: videoId, positionMs: positionMs, durationMs: durationMs, at: now)
                 item.places[videoId] = nil
             } else {
                 item.progress = Progress(videoId: videoId, positionMs: positionMs, durationMs: durationMs, at: now)
@@ -197,7 +200,8 @@ public final class WatchLibrary: @unchecked Sendable {
                 ?? Item(id: title.id, type: title.type, name: title.name, poster: title.poster, addedAt: now)
             if watched {
                 item.watched.insert(videoId)
-                if item.progress?.videoId == videoId { item.progress = nil }
+                // A series marked watched where it stood stays on, as if watched to the end.
+                if item.progress?.videoId == videoId && item.type == "movie" { item.progress = nil }
                 item.places[videoId] = nil
             } else {
                 item.watched.remove(videoId)

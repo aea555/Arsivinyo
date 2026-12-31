@@ -202,7 +202,10 @@ struct WatchView: View {
                         Shelf(title: Text("Continue Watching")) {
                             ForEach(continuing) { item in
                                 PosterTile(name: item.name, poster: item.poster,
-                                           progress: item.progress.map { Double($0.positionMs) / Double(max(1, $0.durationMs)) }) {
+                                           // None for a finished episode: the series waits at the next.
+                                           progress: item.progress.flatMap {
+                                               item.watched.contains($0.videoId) ? nil : Double($0.positionMs) / Double(max(1, $0.durationMs))
+                                           }) {
                                     path.append(WatchRoute(title: title(of: item)))
                                 }
                                 .contextMenu {
@@ -492,7 +495,11 @@ struct WatchTitleView: View {
             reloadItem()
             do {
                 meta = try await model.watch.meta(type: title.type, id: title.id)
-                let start = meta?.videos.first { $0.id == item?.progress?.videoId }
+                // An episode in progress that was finished (it stays, so the series stays in
+                // Continue Watching) goes on at the one after it.
+                let last = meta?.videos.first { $0.id == item?.progress?.videoId }
+                let resumed = last.flatMap { item?.watched.contains($0.id) == true ? next(after: $0) : $0 }
+                let start = resumed
                     ?? meta?.videos.first { ($0.season ?? 1) != 0 && !(item?.watched.contains($0.id) ?? false) }
                     ?? meta?.videos.first
                 season = start?.season ?? 1

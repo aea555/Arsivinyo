@@ -820,6 +820,12 @@
     "title": "Watch",
     "searchPlaceholder": "Search films and series",
     "continue": "Continue watching",
+    "dismiss": {
+      "title": "Remove “{{name}}” from Continue watching?",
+      "body": "Nothing is marked watched. It comes back when you play it again.",
+      "confirm": "Remove",
+      "cancel": "Cancel"
+    },
     "saved": "My list",
     "emptyTitle": "Nothing to watch yet",
     "emptyHint": "Watch shows catalogs and streams from Stremio add-ons. Set up the recommended ones to start watching in one tap, or add the add-ons you use.",

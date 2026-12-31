@@ -3,10 +3,11 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import React, { memo, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  dismissProgress,
   getCatalog,
   getLibrary,
   installRecommended,
@@ -52,6 +53,16 @@ export default function WatchScreen() {
     setRows(await listRows(submitted.length > 0).catch(() => []));
     setLibrary(await getLibrary().catch(() => ({ continue: [], saved: [] })));
   }, [submitted]);
+
+  const confirmDismiss = (item: WatchItem) =>
+    Alert.alert(t('watch.dismiss.title', { name: item.name }), t('watch.dismiss.body'), [
+      { text: t('watch.dismiss.cancel'), style: 'cancel' },
+      {
+        text: t('watch.dismiss.confirm'),
+        style: 'destructive',
+        onPress: () => void dismissProgress(item.id).catch(() => undefined).then(reload),
+      },
+    ]);
 
   useFocusEffect(
     useCallback(() => {
@@ -126,8 +137,9 @@ export default function WatchScreen() {
                     key={item.id}
                     name={item.name}
                     poster={item.poster}
-                    progress={item.progress ? item.progress.positionMs / Math.max(1, item.progress.durationMs) : undefined}
+                    progress={progressOf(item)}
                     onPress={() => openTitle(router, item)}
+                    onLongPress={() => confirmDismiss(item)}
                   />
                 ))}
               </Shelf>
@@ -231,10 +243,29 @@ const CatalogRow = memo(function CatalogRow({
   );
 });
 
-function Poster({ name, poster, progress, onPress }: { name: string; poster?: string | null; progress?: number; onPress: () => void }) {
+/** How far into its video a title is, for its bar. None for an episode finished: the series waits at the next. */
+function progressOf(item: WatchItem): number | undefined {
+  const p = item.progress;
+  if (!p || item.watched.includes(p.videoId)) return undefined;
+  return p.positionMs / Math.max(1, p.durationMs);
+}
+
+function Poster({
+  name,
+  poster,
+  progress,
+  onPress,
+  onLongPress,
+}: {
+  name: string;
+  poster?: string | null;
+  progress?: number;
+  onPress: () => void;
+  onLongPress?: () => void;
+}) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} style={styles.poster} accessibilityRole="button" accessibilityLabel={name}>
+    <Pressable onPress={onPress} onLongPress={onLongPress} style={styles.poster} accessibilityRole="button" accessibilityLabel={name}>
       <View style={[styles.posterImage, { backgroundColor: colors.surface }]}>
         {poster ? (
           <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />

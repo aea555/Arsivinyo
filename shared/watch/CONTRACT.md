@@ -234,8 +234,13 @@ another episode and back, by the player's buttons or from the title's page, carr
 that one was. A video's place goes when it is finished or marked watched. A library written
 before there were places has the one in its `progress`.
 
-**Continue watching** is items with progress, newest first. When a video ends, the next
-episode is offered from the same add-on and `bingeGroup`, so a series keeps its source.
+**Continue watching** is items with progress, newest first. A film watched to the end loses
+its progress and leaves. A series does not: its progress stays on the episode just finished
+(which is in `watched`), and the title opens at the episode after it, with no bar on its
+poster. Otherwise a series watched episode by episode would drop off at every end, while one
+left after a minute stays for good. A title is taken off by hand without marking anything
+watched. When a video ends, the next episode is offered from the same add-on and
+`bingeGroup`, so a series keeps its source.
 
 ## Between devices
 

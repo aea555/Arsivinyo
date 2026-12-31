@@ -112,13 +112,22 @@ export default function WatchTitleScreen() {
       setVideo({ id: meta.id, title: meta.name });
       return;
     }
+    // An episode in progress that was finished (it stays, so the series stays in continue
+    // watching) goes on at the one after it. After the last there is nothing to open.
+    const last = item?.progress?.videoId;
+    const resumed = !last
+      ? undefined
+      : item?.watched.includes(last)
+        ? nextVideo(meta.videos, last)
+        : meta.videos.find((v) => v.id === last);
+    const asked = meta.videos.find((v) => v.id === params.play);
     const wanted =
-      meta.videos.find((v) => v.id === params.play) ??
-      meta.videos.find((v) => v.id === item?.progress?.videoId) ??
+      asked ??
+      resumed ??
       meta.videos.find((v) => (v.season ?? 1) !== 0 && !item?.watched.includes(v.id)) ??
       meta.videos[0];
     setSeason(wanted.season ?? 1);
-    if (params.play || item?.progress) setVideo(wanted);
+    if (asked || resumed) setVideo(wanted);
   }, [isSeries, item, itemLoaded, meta, params.play, video]);
 
   // Every add-on that streams this video, each asked on its own.

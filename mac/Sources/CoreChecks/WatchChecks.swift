@@ -83,8 +83,13 @@ extension CoreChecks {
         check(try lib.continueWatching().map(\.id) == [show.id], "a started episode is in continue watching")
         try lib.recordProgress(show, videoId: "tt0944947:1:1", positionMs: 3_400_000, durationMs: 3_600_000,
                                addon: nil, bingeGroup: nil, now: 2)
-        check(try lib.continueWatching().isEmpty && lib.item(show.id)?.watched == ["tt0944947:1:1"],
-              "near the end it counts as watched and leaves continue watching")
+        check(try lib.continueWatching().map(\.id) == [show.id] && lib.item(show.id)?.watched == ["tt0944947:1:1"]
+                && lib.item(show.id)?.progress?.videoId == "tt0944947:1:1",
+              "near the end it counts as watched, and the series stays in continue watching, at that episode")
+        let film = WatchLibrary.Title(id: "tt0111161", type: "movie", name: "A Film", poster: nil)
+        try lib.recordProgress(film, videoId: "tt0111161", positionMs: 9_500, durationMs: 10_000, addon: nil, bingeGroup: nil, now: 2)
+        check(try lib.continueWatching().map(\.id) == [show.id] && lib.item(film.id)?.watched == ["tt0111161"],
+              "a film watched to the end leaves continue watching")
         check(try lib.item(show.id)?.bingeGroup == "g1", "and the source is remembered for the next episode")
         // Two episodes started, one after the other: each keeps where it stopped.
         try lib.recordProgress(show, videoId: "tt0944947:1:2", positionMs: 700_000, durationMs: 3_600_000, addon: nil, bingeGroup: nil, now: 3)

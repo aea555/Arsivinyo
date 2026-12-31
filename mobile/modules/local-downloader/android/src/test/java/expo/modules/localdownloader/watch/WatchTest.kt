@@ -180,8 +180,12 @@ class WatchTest {
     assertEquals(listOf(show.id), lib.continueWatching().map { it.id })
     assertEquals(600_000, lib.item(show.id)!!.progress!!.positionMs)
     lib.recordProgress(show, "tt0944947:1:1", 3_400_000, 3_600_000, null, null, now = 2)
-    assertTrue(lib.continueWatching().isEmpty())
+    assertEquals("a series watched to the end of an episode stays", listOf(show.id), lib.continueWatching().map { it.id })
+    assertEquals("at that episode", "tt0944947:1:1", lib.item(show.id)!!.progress!!.videoId)
     assertEquals(setOf("tt0944947:1:1"), lib.item(show.id)!!.watched)
+    val film = WatchLibrary.Title("tt0111161", "movie", "A Film", null)
+    lib.recordProgress(film, "tt0111161", 9_500, 10_000, null, null, now = 3)
+    assertEquals("a film watched to the end leaves", listOf(show.id), lib.continueWatching().map { it.id })
     assertEquals("the source is remembered for the next episode", "g1", lib.item(show.id)!!.bingeGroup)
   }
 

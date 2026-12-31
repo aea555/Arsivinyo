@@ -820,6 +820,12 @@
     "title": "İzle",
     "searchPlaceholder": "Film ve dizi ara",
     "continue": "İzlemeye devam et",
+    "dismiss": {
+      "title": "“{{name}}” İzlemeye devam et listesinden kaldırılsın mı?",
+      "body": "Hiçbir şey izlendi olarak işaretlenmez. Yeniden oynattığında geri gelir.",
+      "confirm": "Kaldır",
+      "cancel": "Vazgeç"
+    },
     "saved": "Listem",
     "emptyTitle": "Henüz izlenecek bir şey yok",
     "emptyHint": "İzle, Stremio eklentilerinden kataloglar ve yayınlar gösterir. Tek dokunuşla izlemeye başlamak için önerilen eklentileri kur ya da kullandığın eklentileri ekle.",

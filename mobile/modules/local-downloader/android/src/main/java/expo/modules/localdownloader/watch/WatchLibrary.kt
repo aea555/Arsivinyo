@@ -136,9 +136,11 @@ class WatchLibrary(private val file: File, private val sealer: MemeStore.Sealer)
   data class Title(val id: String, val type: String, val name: String, val poster: String?)
 
   /**
-   * Where playback is. Near the end counts as watched: the video joins [Item.watched], its
-   * place is forgotten and the title's progress is cleared, so it leaves "continue watching"
-   * until the next one starts.
+   * Where playback is. Near the end counts as watched: the video joins [Item.watched] and its
+   * place is forgotten. A film then leaves "continue watching". A series stays, with its
+   * progress on the episode just finished, so the title opens at the one after it: an
+   * episode watched to the end must not take the series off, while one left after a minute
+   * keeps it on.
    */
   fun recordProgress(
     title: Title,
@@ -156,7 +158,7 @@ class WatchLibrary(private val file: File, private val sealer: MemeStore.Sealer)
       name = title.name.ifBlank { base.name },
       poster = title.poster ?: base.poster,
       watched = if (finished) base.watched + videoId else base.watched,
-      progress = if (finished) null else Progress(videoId, positionMs, durationMs, now),
+      progress = if (finished && base.type == "movie") null else Progress(videoId, positionMs, durationMs, now),
       places = if (finished) base.places - videoId else base.places + (videoId to Place(positionMs, durationMs, now)),
       addon = addon ?: base.addon,
       bingeGroup = bingeGroup ?: base.bingeGroup,
@@ -169,7 +171,8 @@ class WatchLibrary(private val file: File, private val sealer: MemeStore.Sealer)
     val base = existing ?: Item(title.id, title.type, title.name, title.poster, now)
     val updated = base.copy(
       watched = if (watched) base.watched + videoId else base.watched - videoId,
-      progress = base.progress?.takeUnless { watched && it.videoId == videoId },
+      // A series marked watched where it stood stays on, as if it had been watched to the end.
+      progress = base.progress?.takeUnless { watched && it.videoId == videoId && base.type == "movie" },
       places = if (watched) base.places - videoId else base.places,
     )
     if (existing == null) state.items.add(updated) else state.items[state.items.indexOf(existing)] = updated

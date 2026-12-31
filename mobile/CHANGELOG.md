@@ -4,6 +4,23 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [4.2.0-beta.7] — A series stays in Continue watching
+
+Both apps: a series no longer leaves Continue watching when an episode ends. The phone is
+4.2.0-beta.7 and the Mac 4.1.6.
+
+### Fixed
+- Phone and Mac: a series left Continue watching each time an episode was watched to the
+  end, while a title left after a minute stayed for good. Finishing an episode cleared the
+  series' place, and the place is what keeps a title there. A series now stays, at the
+  episode just finished, and opens at the one after it: on the phone with its streams, on
+  the Mac at its season. Its poster shows no bar while it waits. An episode marked watched
+  by hand keeps the series there too. A film watched to the end still leaves.
+
+### Added
+- Phone: a long press on a title in Continue watching takes it off, after asking. Nothing is
+  marked watched. The Mac has this on its right-click menu already.
+
 ## [4.2.0-beta.6] — Private downloads from the notification ask for the vault
 
 One fix. The Mac is unchanged, and stays 4.1.5.
