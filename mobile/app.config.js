@@ -3,7 +3,7 @@ export default ({ config }) => {
     ...config,
     name: "Arsivinyo",
     slug: "arsivinyo",
-    version: "4.2.0-beta.5",
+    version: "4.2.0-beta.6",
     orientation: "portrait",
     icon: "./assets/images/play_store_512.png",
     scheme: "arsivinyo",
@@ -31,7 +31,7 @@ export default ({ config }) => {
           data: [{ scheme: "content", mimeType: "application/x-bittorrent" }],
         },
       ],
-      versionCode: 40204,
+      versionCode: 40205,
       adaptiveIcon: {
         backgroundColor: "#09090B",
         foregroundImage: "./assets/images/ic_launcher_foreground.png",

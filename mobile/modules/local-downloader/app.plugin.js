@@ -317,10 +317,12 @@ function addAndroidManifestChanges(config) {
       'android:exported': 'false',
     });
 
+    // No android:noHistory: the device's PIN screen, asked for when a private download needs
+    // the vault unlocked, would cover this one and have it finished under the prompt. It
+    // finishes itself when left (onStop) instead.
     ensureApplicationEntry(mainApplication, 'activity', QUICK_CAPTURE_ACTIVITY_NAME, {
       'android:exported': 'false',
       'android:excludeFromRecents': 'true',
-      'android:noHistory': 'true',
       'android:launchMode': 'singleTask',
       'android:taskAffinity': '',
       'android:theme': '@android:style/Theme.DeviceDefault.Dialog.NoActionBar',

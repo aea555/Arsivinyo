@@ -206,7 +206,7 @@ internal object DownloadNotificationController {
     val addUrlAction = NotificationCompat.Action.Builder(
       android.R.drawable.ic_input_add,
       context.getString(R.string.ldl_action_add_url),
-      buildMutableActionPendingIntent(context, DownloadActionReceiver.ACTION_ADD_URL_REMOTE_INPUT, 44)
+      buildAddUrlPendingIntent(context, 49)
     )
       .addRemoteInput(addUrlRemoteInput)
       .setAllowGeneratedReplies(false)
@@ -275,17 +275,21 @@ internal object DownloadNotificationController {
     )
   }
 
-  private fun buildMutableActionPendingIntent(context: Context, action: String, requestCode: Int): PendingIntent {
-    val actionIntent = Intent(context, DownloadActionReceiver::class.java).apply {
-      this.action = action
-      setPackage(context.packageName)
+  /**
+   * The "Add URL" field goes to the capture screen and not to the receiver: a private
+   * download may need the vault unlocked first, and from Android 12 a receiver started by a
+   * notification action may not open a screen to ask on. Mutable, for the typed text.
+   */
+  private fun buildAddUrlPendingIntent(context: Context, requestCode: Int): PendingIntent {
+    val intent = Intent(context, QuickDownloadCaptureActivity::class.java).apply {
+      putExtra(QuickDownloadCaptureActivity.EXTRA_AUTOSTART, false)
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
-
     val mutabilityFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-    return PendingIntent.getBroadcast(
+    return PendingIntent.getActivity(
       context,
       requestCode,
-      actionIntent,
+      intent,
       PendingIntent.FLAG_UPDATE_CURRENT or mutabilityFlag
     )
   }

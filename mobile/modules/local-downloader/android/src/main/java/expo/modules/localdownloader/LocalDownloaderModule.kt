@@ -3756,8 +3756,10 @@ class LocalDownloaderModule : Module() {
     // A private download writes into the vault when its bytes land, which can be long after
     // the vault's window has closed. So it takes its permission now, when it is asked for,
     // and holds the vault open until it is done. One started from the app is refused while
-    // the vault is locked: the screen opens the vault and asks again. One from the share
-    // sheet has no screen to ask with, and goes on as it did.
+    // the vault is locked: the screen opens the vault and asks again. One from the
+    // notification is asked about by the capture screen before it gets here. The rest (a
+    // paired device, a request kept from before the app was up) have no screen to ask
+    // with, and go on as they did.
     val ingest = if (visibility == "private") {
       val open = runCatching { requireVaultDek(VaultAuthPolicy.OP_INGEST) }
       if (open.isFailure && source == "manual") throw IllegalStateException("PRIVATE_VAULT_LOCKED")
@@ -9503,6 +9505,18 @@ class LocalDownloaderModule : Module() {
     }
   }
 
+  private fun vaultOpenFor(operation: String): Boolean =
+    runCatching { requireVaultDek(operation).fill(0) }.isSuccess
+
+  /** The prompt was another screen's: what follows a granted one in [authenticatePrivateAccessInternal]. */
+  private fun openVaultAfterPrompt(): String? = runCatching {
+    if (vaultSession.snapshot().unlocked) vaultSession.noteFreshAuth() else openVaultSession()
+    null
+  }.getOrElse { failure ->
+    debug("[PRIVATE] capture prompt succeeded but the vault would not open: ${failure.message}")
+    failure.message?.substringBefore(":") ?: "PRIVATE_STORAGE_UNAVAILABLE"
+  }
+
   /** Opens the vault, prompting if it is not already open. */
   private fun unlockPrivateVaultInternal(purpose: String): Map<String, Any?> {
     val (granted, reason) = authenticatePrivateAccessInternal(purpose)
@@ -11369,6 +11383,24 @@ class LocalDownloaderModule : Module() {
       )
     }
 
+    /**
+     * Whether a quick download now would go into a locked vault. It would run to the end and
+     * then fail to write, so the capture screen asks for the unlock before it starts one.
+     * With the module not yet up there is no vault session to open, and nothing is asked.
+     */
+    fun quickDownloadNeedsUnlock(context: Context): Boolean {
+      val module = activeModule ?: return false
+      if (isAudioModeEnabledPersisted(context) || !isPrivateModeEnabledPersisted(context)) return false
+      if (!PRIVATE_VAULT_FEATURE_FLAG || !isPrivateAuthAvailableStatic(context)) return false
+      return !module.vaultOpenFor(VaultAuthPolicy.OP_INGEST)
+    }
+
+    /** Opens the vault after the capture screen's prompt succeeded. Returns a failure code, or null. */
+    fun openVaultAfterCapturePrompt(): String? {
+      val module = activeModule ?: return "PRIVATE_VAULT_LOCKED"
+      return module.openVaultAfterPrompt()
+    }
+
     fun reportQuickActionReason(reason: String?) {
       lastQuickReasonFallback = reason
       activeModule?.reportQuickActionReason(reason)
@@ -11383,6 +11415,7 @@ class LocalDownloaderModule : Module() {
         "QUICK_CAPTURE_CANCELLED" -> "Quick capture cancelled"
         "QUICK_DOWNLOAD_REJECTED" -> "Quick download rejected"
         "PRIVATE_MODE_UNAVAILABLE" -> "Private mode unavailable on this device"
+        "PRIVATE_VAULT_LOCKED" -> "Unlock the vault to download privately"
         else -> "Try another URL"
       }
     }
@@ -11570,10 +11603,6 @@ class LocalDownloaderModule : Module() {
           true
         }
       }
-    }
-
-    fun onNotificationRemoteUrl(context: Context, rawUrl: String): Map<String, Any?> {
-      return onQuickUrlCaptured(context, rawUrl, "manual")
     }
 
     fun onNotificationQuickActionFallback(context: Context) {

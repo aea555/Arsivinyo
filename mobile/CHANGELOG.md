@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [4.2.0-beta.6] — Private downloads from the notification ask for the vault
+
+One fix. The Mac is unchanged, and stays 4.1.5.
+
+### Fixed
+- Phone: a private download started from the notification while the vault was locked
+  downloaded the whole video and then failed to write it into the vault. Nothing asked for
+  the unlock: only a download started from the app was checked. The notification's capture
+  screen now shows the vault's unlock prompt before it starts a private download, for a link
+  from the clipboard and one typed into the notification's "Add URL" field. The download then
+  holds the vault open until the video is in. Refused, the screen says so and keeps the link.
+  "Add URL" now opens that screen, because from Android 12 a notification action handled in
+  the background may not show a prompt.
+
 ## [4.2.0-beta.5] — Two-part episodes, and a paused picture
 
 Both apps: the next episode after a two-part one, and a paused video without its controls.
